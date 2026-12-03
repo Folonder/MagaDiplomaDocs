@@ -17,7 +17,7 @@ const {
   ImageRun,
   AlignmentType, WidthType, TabStopType, PageOrientation, PageNumber,
   Footer, HeadingLevel, BorderStyle, TableLayoutType,
-  Math: OfficeMath, MathRun, MathFraction, MathRadical, MathSubScript, MathSuperScript, MathSum,
+  Math: OfficeMath, MathRun, MathFraction, MathRadical, MathSubScript, MathSuperScript, MathSubSuperScript, MathSum,
 } = require('docx');
 
 // ── Параметры страницы и текста (DXA) ────────────────────────────────────────
@@ -47,6 +47,12 @@ const FIGURES = {
   '1.2': { file: 'fig-1-2-existing.png', width: 530, source: [960, 490] },
   '1.3': { file: 'fig-1-3-activity.png', width: 370, source: [560, 470] },
   '1.4': { file: 'fig-1-4-layouts.png',  width: 530, source: [640, 200] },
+  '2.1': { file: 'fig-2-1-intervals.png',  width: 530, source: [640, 215] },
+  '2.2': { file: 'fig-2-2-zoom.png',       width: 530, source: [640, 212] },
+  '2.3': { file: 'fig-2-3-tone.png',       width: 530, source: [640, 205] },
+  '2.4': { file: 'fig-2-4-hysteresis.png', width: 460, source: [600, 230] },
+  '2.5': { file: 'fig-2-5-retro.png',      width: 530, source: [640, 150] },
+  '2.6': { file: 'fig-2-6-tasks.png',      width: 530, source: [640, 215] },
 };
 const FIGURE_DIR = path.join(__dirname, '..', 'Диплом', 'Рисунки');
 
@@ -136,13 +142,53 @@ const runs = (text, extra = {}) => {
   for (const piece of text.split(/(\*\*[^*]+\*\*)/)) {
     if (!piece) continue;
     const bold = piece.startsWith('**');
-    out.push(new TextRun({
-      text: bold ? piece.slice(2, -2) : piece.replace(/`/g, ''),
-      bold, font: FONT, size: SIZE, color: '000000', ...extra,
-    }));
+    const body = bold ? piece.slice(2, -2) : piece.replace(/`/g, '');
+    out.push(...indexedRuns(body, { bold, ...extra }));
   }
   return out;
 };
+
+/**
+ * Переменные с индексами внутри абзаца: «s_{min}», «T_t», «V^+».
+ * Индекс передаётся начертанием знака, а не объектом формулы: редактор формул
+ * методичка требует только для вынесенных формул, но не для текста.
+ */
+function indexedRuns(text, extra) {
+  const out = [];
+  const push = (string, mark) => {
+    if (!string) return;
+    out.push(new TextRun({
+      text: string, font: FONT, size: SIZE, color: '000000',
+      subScript: mark === '_', superScript: mark === '^', ...extra,
+    }));
+  };
+
+  let plain = '';
+  let at = 0;
+  while (at < text.length) {
+    const mark = text[at];
+    const next = text[at + 1];
+    const braced = next === '{' && text.indexOf('}', at + 2) > 0;
+    const starts = (mark === '_' || mark === '^') && plain && next && next !== ' '
+      && (braced || next !== '{');
+    if (!starts) { plain += mark; at += 1; continue; }
+
+    let index;
+    if (braced) {
+      const close = text.indexOf('}', at + 2);
+      index = text.slice(at + 2, close);
+      at = close + 1;
+    } else {
+      index = next;
+      at += 2;
+    }
+    push(plain, null);
+    plain = '';
+    push(index, mark);
+  }
+  push(plain, null);
+  return out;
+}
 
 const empty = (keepNext = false) => new Paragraph({ keepNext, children: runs('') });
 
@@ -220,7 +266,72 @@ function mathOf(text, number) {
       new MathRun('(·), next(·), payoff(·)⟩'),
     ];
   }
-  return [new MathRun(text)];
+  return mathRuns(text);
+}
+
+/** Позиция парной закрывающей скобки для открывающей в позиции `open`. */
+function matchingBrace(source, open) {
+  let depth = 0;
+  for (let at = open; at < source.length; at += 1) {
+    if (source[at] === '{') depth += 1;
+    if (source[at] === '}') {
+      depth -= 1;
+      if (depth === 0) return at;
+    }
+  }
+  return source.length;
+}
+
+/**
+ * Разбор разметки формулы: «_x» и «_{…}» — подстрочный индекс, «^x» и «^{…}» —
+ * надстрочный; основанием индекса служит предшествующий знак. Индексы могут
+ * быть вложенными, поэтому содержимое скобок разбирается тем же правилом.
+ */
+function mathRuns(source) {
+  const out = [];
+  let plain = '';
+  let at = 0;
+
+  while (at < source.length) {
+    const mark = source[at + 1];
+    if (mark !== '_' && mark !== '^') { plain += source[at]; at += 1; continue; }
+
+    const base = source[at];
+    at += 1;
+    let sub = null;
+    let sup = null;
+    while (source[at] === '_' || source[at] === '^') {
+      const kind = source[at];
+      let index;
+      if (source[at + 1] === '{') {
+        const close = matchingBrace(source, at + 1);
+        index = source.slice(at + 2, close);
+        at = close + 1;
+      } else {
+        index = source[at + 1] || '';
+        at += 2;
+      }
+      if (kind === '_') sub = index; else sup = index;
+    }
+
+    if (plain) { out.push(new MathRun(plain)); plain = ''; }
+    out.push(script(base, sub, sup));
+  }
+
+  if (plain) out.push(new MathRun(plain));
+  return out;
+}
+
+/** Знак с подстрочным и(или) надстрочным индексом. */
+function script(base, sub, sup) {
+  const children = [new MathRun(base)];
+  if (sub !== null && sup !== null) {
+    return new MathSubSuperScript({
+      children, subScript: mathRuns(sub), superScript: mathRuns(sup),
+    });
+  }
+  if (sub !== null) return new MathSubScript({ children, subScript: mathRuns(sub) });
+  return new MathSuperScript({ children, superScript: mathRuns(sup) });
 }
 
 const formula = (text, number, width) => new Paragraph({
@@ -289,8 +400,17 @@ const table = (rows, width) => {
     const tail = 1300;
     const middle = Math.floor((width - head - tail) / (columns - 2));
     widths = [head, ...Array(columns - 2).fill(middle), tail];
+  } else if (columns <= 4) {
+    // Столбец «Задача» или «Вес, %» не должен занимать ту же долю, что столбец
+    // с описанием, поэтому доли берутся по самой длинной ячейке столбца.
+    const longest = Array.from({ length: columns }, (unused, column) =>
+      Math.max(...rows.map((cells) => (cells[column] || '').length)));
+    const total = longest.reduce((a, b) => a + b, 0);
+    const shares = longest.map((length) => Math.min(0.55, Math.max(0.16, length / total)));
+    const sum = shares.reduce((a, b) => a + b, 0);
+    widths = shares.map((share) => Math.floor(width * share / sum));
   } else {
-    const first = columns > 4 ? Math.round(width * 0.22) : Math.round(width / columns);
+    const first = Math.round(width * 0.22);
     widths = [first, ...Array(columns - 1).fill(Math.floor((width - first) / (columns - 1)))];
   }
   widths[columns - 1] += width - widths.reduce((a, b) => a + b, 0);

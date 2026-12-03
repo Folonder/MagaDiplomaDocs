@@ -9,7 +9,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { chromium } = require('../../mcts-viz/node_modules/playwright-core');
+const { chromium } = require('../../source/mcts-viz/node_modules/playwright-core');
 
 const OUT = path.join(__dirname, '..', 'Диплом', 'Рисунки');
 const SCALE = 2;                      // плотность растра под печать
