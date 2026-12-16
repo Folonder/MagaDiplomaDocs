@@ -215,8 +215,7 @@ async function render(page, svg, file, width, height) {
 
   console.log('рисунки раздела 1:');
   await render(page, FIG_ITERATION, 'fig-1-1-phases.png', 640, 232);
-  await render(page, FIG_ACTIVITY, 'fig-1-3-activity.png', 560, 470);
-  await render(page, FIG_LAYOUTS, 'fig-1-4-layouts.png', 640, 200);
+  await render(page, FIG_LAYOUTS, 'fig-1-3-layouts.png', 640, 200);
 
   // Снимок существующего модуля — в оттенки серого: методичка запрещает цвет
   const source = path.resolve(__dirname, '..', 'Диплом', 'Рисунки', 'src-module.png');

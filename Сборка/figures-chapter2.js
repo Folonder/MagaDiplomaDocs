@@ -44,10 +44,14 @@ const line = (x1, y1, x2, y2, { dash = '', arrow = false, width = 1 } = {}) =>
   `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#000" stroke-width="${width}"` +
   `${dash ? ` stroke-dasharray="${dash}"` : ''}${arrow ? ' marker-end="url(#arrow)"' : ''}/>`;
 
-/** Серый тон по модели относительного декремента: t = 1 + α·lg(важность). */
+/**
+ * Серый тон по модели относительного декремента: t = 1 + α·lg(важность).
+ * Самый тёмный тон ограничен уровнем, на котором чёрная подпись поверх
+ * заливки ещё читается в печати.
+ */
 function tone(importance) {
   const t = Math.min(1, Math.max(0, 1 + 0.2 * Math.log10(importance)));
-  const level = Math.round(255 - t * 215);
+  const level = Math.round(255 - t * 135);
   return `rgb(${level},${level},${level})`;
 }
 
@@ -162,15 +166,11 @@ const FIG_TONE = (() => {
   const H = 30;
   const top = (depth) => 26 + depth * (H + 8);
 
-  /** Прямоугольник с тоном по важности; светлый тон требует тёмной подписи. */
   const cell = (depth, from, to, importance, label) => {
     const x = L + W * from;
     const w = W * (to - from) - GAP;
-    const fill = tone(importance);
-    const light = Number(fill.match(/\d+/)[0]) > 120;
-    return rect(x, top(depth), w, H, { fill })
-      + (w > 34 ? text(x + w / 2, top(depth) + H / 2 + 4, label,
-        { size: 11, style: light ? '' : 'fill:#fff' }) : '');
+    return rect(x, top(depth), w, H, { fill: tone(importance) })
+      + (w > 34 ? text(x + w / 2, top(depth) + H / 2 + 4, label, { size: 11 }) : '');
   };
 
   // Скобка справа отмечает ярусы слабой ветви целиком, не пересекая полос.
