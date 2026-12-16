@@ -2,7 +2,9 @@
  * Сборка раздела ПЗ из markdown в .docx по оформлению кафедры ПОАС ВолгГТУ.
  *
  * Запуск:  npm install docx  (один раз, в любой папке с package.json)
- *          node "Документы/build-docx.js" "Документы/Глава 1 - Анализ задачи и методов.md" "Документы/Раздел 1.docx"
+ *          node "Сборка/build-docx.js" <раздел.md> [раздел.md …] <результат.docx>
+ * Несколько входных файлов собираются в один документ со сквозной
+ * нумерацией страниц; каждый следующий раздел начинается с новой страницы.
  *
  * Поля 3/1,5/2/2 см, Times New Roman 14, интервал 1,5, абзац 1,25 см,
  * по ширине, только чёрный. Заголовки с абзацного отступа, по левому краю,
@@ -61,8 +63,8 @@ const FIGURES = {
 };
 const FIGURE_DIR = path.join(__dirname, '..', 'Диплом', 'Рисунки');
 
-const SOURCE = process.argv[2];
-const TARGET = process.argv[3];
+const SOURCES = process.argv.slice(2, -1);
+const TARGET = process.argv[process.argv.length - 1];
 
 // ── Разбор markdown в блоки ──────────────────────────────────────────────────
 function parse(markdown) {
@@ -204,11 +206,12 @@ const body = (text, options = {}) => new Paragraph({
   children: runs(text),
 });
 
-const heading = (text, level, before, after) => new Paragraph({
+const heading = (text, level, before, after, newPage = false) => new Paragraph({
   heading: level,
   alignment: AlignmentType.LEFT,
   indent: { firstLine: FIRST_LINE },
-  spacing: { line: LINE, before, after },
+  spacing: { line: LINE, before: newPage ? 0 : before, after },
+  pageBreakBefore: newPage,
   keepNext: true,
   children: runs(text),
 });
@@ -458,7 +461,7 @@ function render(blocks, width) {
       const before = !previous || previous.kind.startsWith('h') ? 0 : 2 * GAP;
       // После заголовка 2 интервала до текста и 1 до подзаголовка
       const after = next && next.kind.startsWith('h') ? GAP : 2 * GAP;
-      out.push(heading(block.text, level, before, after));
+      out.push(heading(block.text, level, before, after, Boolean(block.newPage)));
       return;
     }
 
@@ -501,9 +504,14 @@ const footer = () => new Footer({
   })],
 });
 
-const markdown = fs.readFileSync(SOURCE, 'utf8');
-const chapter = markdown.split('## Источники')[0];        // список источников собирается отдельно
-const parts = [{ landscape: false, blocks: parse(chapter) }];   // всё книжной ориентацией
+// Список источников каждого раздела собирается отдельным файлом
+const blocks = SOURCES.flatMap((source, index) => {
+  const chapter = fs.readFileSync(source, 'utf8').split('## Источники')[0];
+  const parsed = parse(chapter);
+  if (index > 0 && parsed.length) parsed[0].newPage = true;
+  return parsed;
+});
+const parts = [{ landscape: false, blocks }];   // всё книжной ориентацией
 
 const headingStyle = {
   run: { font: FONT, size: SIZE, bold: false, color: '000000' },
