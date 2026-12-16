@@ -196,7 +196,32 @@ const SHEETS = [
   [FIG_CLASSES, 'fig-3-3-classes.png', 652, 306],
 ];
 
-// Снимки экрана обесцвечиваются: методичка запрещает цвет в работе.
+// Снимки экрана обесцвечиваются: методичка запрещает цвет в работе. Тёмная
+// хрома интерфейса при этом сливается в пятно, в котором белые подписи
+// заплывают, поэтому тени поднимаются до уровня, читаемого в печати.
+const SHADOW_FLOOR = 70;          // куда поднимается чистый чёрный
+const SHADOW_KNEE = 128;          // выше этого уровня тон не меняется
+
+/** Обесцвечивание и подъём теней прямо по пикселям — предсказуемо и в sRGB. */
+function convertInPage({ width, height, floor, knee }) {
+  const image = document.querySelector('img');
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  context.drawImage(image, 0, 0, width, height);
+  const frame = context.getImageData(0, 0, width, height);
+  const pixels = frame.data;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const grey = 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
+    const lifted = grey < knee ? floor + grey * (knee - floor) / knee : grey;
+    pixels[i] = pixels[i + 1] = pixels[i + 2] = Math.round(lifted);
+  }
+  context.putImageData(frame, 0, 0);
+  canvas.style.display = 'block';
+  image.replaceWith(canvas);
+}
+
 const GRAYSCALE = [
   ['fig-02-overview.png', 'fig-3-4-viewer.png'],
   ['fig-09-iteration-inspector.png', 'fig-3-5-inspector.png'],
@@ -221,8 +246,9 @@ const GRAYSCALE = [
     await shot.setViewportSize({ width: 1600, height: 900 });
     await shot.setContent(
       `<body style="margin:0"><img src="data:image/png;base64,${data}"` +
-      ` style="display:block;width:1600px;height:900px;filter:grayscale(1) contrast(1.08)"></body>`,
-      { waitUntil: 'load' });
+      ` style="display:block;width:1600px;height:900px"></body>`, { waitUntil: 'load' });
+    await shot.evaluate(convertInPage,
+      { width: 1600, height: 900, floor: SHADOW_FLOOR, knee: SHADOW_KNEE });
     await shot.screenshot({ path: path.join(OUT, file), clip: { x: 0, y: 0, width: 1600, height: 900 } });
     console.log('  ', file);
   }

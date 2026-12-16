@@ -47,8 +47,7 @@ const WIDE_TABLE = 'Таблица 1.5';   // не помещается на к�
 const FIGURES = {
   '1.1': { file: 'fig-1-1-phases.png',   width: 530, source: [640, 232] },
   '1.2': { file: 'fig-1-2-existing.png', width: 530, source: [960, 490] },
-  '1.3': { file: 'fig-1-3-activity.png', width: 370, source: [560, 470] },
-  '1.4': { file: 'fig-1-4-layouts.png',  width: 530, source: [640, 200] },
+  '1.3': { file: 'fig-1-3-layouts.png',  width: 530, source: [640, 200] },
   '2.1': { file: 'fig-2-1-intervals.png',  width: 530, source: [640, 215] },
   '3.1': { file: 'fig-3-1-usecase.png',    width: 560, source: [640, 312] },
   '3.2': { file: 'fig-3-2-components.png', width: 580, source: [640, 294] },
