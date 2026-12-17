@@ -209,6 +209,21 @@ def slide_text(title, lines, size=SIZE_BODY):
     return slide
 
 
+def slide_two_columns(title, left_lines, right_lines, size=SIZE_SMALL,
+                      gutter=0.5):
+    """Две колонки текста — для плотных перечней вроде состава технологий."""
+    slide = new_slide()
+    title_of(slide, title)
+    column_w = (BODY_W - gutter) / 2
+    height = BODY_BOTTOM - BODY_TOP
+    left = textbox(slide, MARGIN_L, BODY_TOP, column_w, height)
+    right = textbox(slide, MARGIN_L + column_w + gutter, BODY_TOP,
+                    column_w, height)
+    fill_body(left, left_lines, size)
+    fill_body(right, right_lines, size)
+    return slide
+
+
 def slide_text_image(title, lines, image, caption=None, size=SIZE_BODY,
                      text_share=0.42):
     """Текст слева, иллюстрация справа."""
