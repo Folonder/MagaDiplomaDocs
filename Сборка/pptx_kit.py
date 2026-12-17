@@ -46,6 +46,7 @@ FIGURES = os.path.join(ROOT, "Диплом", "Рисунки")
 SCREENS = os.path.join(
     os.path.dirname(os.path.dirname(ROOT)), "Project", "source", "images", "figures"
 )
+PREZA = os.path.join(ROOT, "Диплом", "Рисунки презентации")
 OUT = os.path.join(ROOT, "Диплом", "Готовое", "Презентация (разделы 1-3).pptx")
 
 
@@ -64,6 +65,12 @@ def figure(name):
 
 def screen(name):
     path = os.path.join(SCREENS, name)
+    return path if os.path.exists(path) else None
+
+
+def preza(name):
+    """Рисунки, подготовленные специально для презентации."""
+    path = os.path.join(PREZA, name)
     return path if os.path.exists(path) else None
 
 
