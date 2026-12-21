@@ -18,7 +18,7 @@ const {
   Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, Tab,
   ImageRun,
   AlignmentType, WidthType, TabStopType, PageOrientation, PageNumber,
-  Footer, HeadingLevel, BorderStyle, TableLayoutType,
+  Footer, HeadingLevel, BorderStyle, TableLayoutType, TableOfContents,
   Math: OfficeMath, MathRun, MathFraction, MathRadical, MathSubScript, MathSuperScript, MathSubSuperScript, MathSum,
 } = require('docx');
 
@@ -84,6 +84,12 @@ function parse(markdown) {
     if (/^-{3,}$/.test(text)) { i += 1; continue; }
 
     if (/^#{1,3} Список использованных источников/.test(text)) bibliography = true;
+
+    // Оглавление — поле Word: номера страниц проставляет сам Word при обновлении
+    if (text === '[Оглавление]') { blocks.push({ kind: 'toc' }); i += 1; continue; }
+
+    // Слово «Содержание» стоит над оглавлением и в него самого себя не включает
+    if (text === '# Содержание') { blocks.push({ kind: 'title', text: text.slice(2) }); i += 1; continue; }
 
     if (text.startsWith('### ')) { blocks.push({ kind: 'h3', text: text.slice(4) }); i += 1; continue; }
     if (text.startsWith('## '))  { blocks.push({ kind: 'h2', text: text.slice(3) }); i += 1; continue; }
@@ -464,6 +470,12 @@ function render(blocks, width) {
       return;
     }
 
+    if (block.kind === 'title') { out.push(body(block.text, { alignment: AlignmentType.LEFT })); return; }
+    if (block.kind === 'toc') {
+      out.push(empty(), new TableOfContents('Содержание', { hyperlink: false, headingStyleRange: '1-3' }));
+      return;
+    }
+
     if (block.kind === 'tableCaption') { out.push(empty(), caption(block.text, AlignmentType.LEFT)); return; }
     if (block.kind === 'table') { out.push(table(block.rows, width), empty()); return; }
     if (block.kind === 'figure') { out.push(empty(), ...figure(block), empty()); return; }
@@ -508,6 +520,7 @@ const blocks = SOURCES.flatMap((source, index) => {
   const chapter = fs.readFileSync(source, 'utf8').split('## Источники')[0];
   const parsed = parse(chapter);
   if (index > 0 && parsed.length) parsed[0].newPage = true;
+  parsed.forEach(block => { if (block.kind === 'h1' && /^Приложение /.test(block.text)) block.newPage = true; });
   return parsed;
 });
 const parts = [{ landscape: false, blocks }];   // всё книжной ориентацией
@@ -518,6 +531,7 @@ const headingStyle = {
 };
 
 const document = new Document({
+  features: { updateFields: true },      // поле оглавления пересчитывается при открытии
   styles: {
     default: {
       document: {
