@@ -18,7 +18,7 @@ const {
   Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, Tab,
   ImageRun,
   AlignmentType, WidthType, TabStopType, PageOrientation, PageNumber,
-  Footer, HeadingLevel, BorderStyle, TableLayoutType, TableOfContents,
+  Footer, Header, HeadingLevel, BorderStyle, TableLayoutType, TableOfContents,
   Math: OfficeMath, MathRun, MathFraction, MathRadical, MathSubScript, MathSuperScript, MathSubSuperScript, MathSum,
 } = require('docx');
 
@@ -507,6 +507,18 @@ function split(blocks) {
   return parts.filter(part => part.blocks.length);
 }
 
+// Обозначение документа в верхнем колонтитуле: шифр специальности,
+// номер группы и номер студента по приказу.
+const DOC_CODE = 'МД\u201309.04.04\u201310.19\u201306\u201327\u201381';
+
+const header = () => new Header({
+  children: [new Paragraph({
+    alignment: AlignmentType.CENTER,
+    indent: { firstLine: 0 },
+    children: [new TextRun({ text: DOC_CODE, font: FONT, size: SIZE, color: '000000' })],
+  })],
+});
+
 const footer = () => new Footer({
   children: [new Paragraph({
     alignment: AlignmentType.CENTER,
@@ -549,9 +561,10 @@ const document = new Document({
         size: part.landscape
           ? { width: PAGE.width, height: PAGE.height, orientation: PageOrientation.LANDSCAPE }
           : { width: PAGE.width, height: PAGE.height },
-        margin: MARGIN,
+        margin: { ...MARGIN, header: 567, footer: 567 },
       },
     },
+    headers: { default: header() },
     footers: { default: footer() },
     children: render(part.blocks, part.landscape ? TEXT_WIDTH_LAND : TEXT_WIDTH),
   })),
